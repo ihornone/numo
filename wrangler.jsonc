@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "numo",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-01-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist/client",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/v1/*", "/mcp", "/mcp/*", "/go/*"]
+  },
+  "vars": {
+    "VITE_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsubnVtby5paG9yLmNsaWNrJA",
+    "CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsubnVtby5paG9yLmNsaWNrJA"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "numo-db",
+      "database_id": "b9051276-dc4f-440b-9e36-30c5a8b65ef2",
+      "migrations_dir": "drizzle"
+    }
+  ]
+}
