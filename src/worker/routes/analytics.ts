@@ -68,8 +68,22 @@ analyticsRouter.get('/realtime', async (c) => {
   return c.json(await getRealtimeAnalytics(c.env.DB, c.get('userId'), parsed.data.websiteId));
 });
 
+const eventsQuerySchema = analyticsQuerySchema.extend({
+  eventsPage: z.coerce.number().int().min(1).default(1),
+  eventsLimit: z.coerce.number().int().min(1).max(100).default(20),
+  propsPage: z.coerce.number().int().min(1).default(1),
+  propsLimit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
 analyticsRouter.get('/events', async (c) => {
-  const filter = parseFilter(c);
-  if (!filter.ok) return c.json({ error: 'Invalid query parameters' }, 400);
-  return c.json(await getEventsAndGoalsAnalytics(c.env.DB, filter.data));
+  const parsed = eventsQuerySchema.safeParse(c.req.query());
+  if (!parsed.success) return c.json({ error: 'Invalid query parameters' }, 400);
+  const { eventsPage, eventsLimit, propsPage, propsLimit, ...rest } = parsed.data;
+  return c.json(
+    await getEventsAndGoalsAnalytics(
+      c.env.DB,
+      { userId: c.get('userId'), ...rest },
+      { eventsPage, eventsLimit, propsPage, propsLimit },
+    ),
+  );
 });

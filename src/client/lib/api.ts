@@ -95,9 +95,18 @@ export interface GoalItem {
   visitors?: number;
 }
 
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
 export interface EventsResponse {
   customEvents: Array<{ name: string; count: number; visitors: number }>;
+  customEventsPagination?: PaginationMeta;
   recentProps: Array<{ id: string; key: string; value: string; createdAt: number }>;
+  recentPropsPagination?: PaginationMeta;
   goals: GoalItem[];
 }
 

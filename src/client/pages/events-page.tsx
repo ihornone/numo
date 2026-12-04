@@ -1,4 +1,4 @@
-import { Plus, Target, Trash2, Zap } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Target, Trash2, Zap } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -51,16 +51,25 @@ export function EventsPage({ websiteId, websites, range, filters }: EventsPagePr
   const { lang } = usePreferences();
   const uk = lang === 'uk';
   const [data, setData] = useState<EventsResponse | null>(null);
+  const [eventsPage, setEventsPage] = useState(1);
+  const [propsPage, setPropsPage] = useState(1);
   const [open, setOpen] = useState(false);
   const [goalSiteId, setGoalSiteId] = useState<string>('');
   const [goalName, setGoalName] = useState('');
   const [goalType, setGoalType] = useState<'url' | 'event'>('event');
   const [matchValue, setMatchValue] = useState('');
 
+  useEffect(() => {
+    setEventsPage(1);
+    setPropsPage(1);
+  }, [websiteId, range, filters]);
+
   const load = useCallback(() => {
     const qs = buildAnalyticsQuery(websiteId, range, filters);
-    apiFetch<EventsResponse>(`/v1/analytics/events?${qs}`).then(setData);
-  }, [websiteId, range, filters]);
+    apiFetch<EventsResponse>(
+      `/v1/analytics/events?${qs}&eventsPage=${eventsPage}&eventsLimit=20&propsPage=${propsPage}&propsLimit=20`,
+    ).then(setData);
+  }, [websiteId, range, filters, eventsPage, propsPage]);
 
   useEffect(() => {
     load();
@@ -238,15 +247,20 @@ export function EventsPage({ websiteId, websites, range, filters }: EventsPagePr
       </Card>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <Card className="overflow-hidden border-border/60 bg-card">
+        <Card className="flex flex-col overflow-hidden border-border/60 bg-card">
           <CardHeader className="border-b border-border/60 p-4">
-            <CardTitle className="text-sm font-semibold">
-              {uk ? 'Кастомні події' : 'Custom Events'}
+            <CardTitle className="flex items-center justify-between text-sm font-semibold">
+              <span>{uk ? 'Кастомні події' : 'Custom Events'}</span>
+              {data?.customEventsPagination && (
+                <span className="font-mono text-xs font-normal text-muted-foreground">
+                  {data.customEventsPagination.total}
+                </span>
+              )}
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-0">
+          <CardContent className="flex-1 overflow-y-auto p-0 max-h-[380px]">
             <Table>
-              <TableHeader>
+              <TableHeader className="sticky top-0 z-10 bg-card">
                 <TableRow>
                   <TableHead>{uk ? 'Подія' : 'Event'}</TableHead>
                   <TableHead className="text-right">{uk ? 'Кількість' : 'Count'}</TableHead>
@@ -272,17 +286,52 @@ export function EventsPage({ websiteId, websites, range, filters }: EventsPagePr
               </TableBody>
             </Table>
           </CardContent>
+          {data?.customEventsPagination && data.customEventsPagination.totalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-border/60 px-4 py-2 text-xs text-muted-foreground">
+              <span>
+                {uk ? 'Стор.' : 'Page'} {data.customEventsPagination.page} /{' '}
+                {data.customEventsPagination.totalPages}
+              </span>
+              <div className="flex items-center gap-1">
+                <Button
+                  size="icon-xs"
+                  variant="outline"
+                  disabled={eventsPage <= 1}
+                  onClick={() => setEventsPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft className="size-3.5" />
+                </Button>
+                <Button
+                  size="icon-xs"
+                  variant="outline"
+                  disabled={eventsPage >= data.customEventsPagination.totalPages}
+                  onClick={() =>
+                    setEventsPage((p) =>
+                      Math.min(data.customEventsPagination?.totalPages ?? p, p + 1),
+                    )
+                  }
+                >
+                  <ChevronRight className="size-3.5" />
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
 
-        <Card className="overflow-hidden border-border/60 bg-card">
+        <Card className="flex flex-col overflow-hidden border-border/60 bg-card">
           <CardHeader className="border-b border-border/60 p-4">
-            <CardTitle className="text-sm font-semibold">
-              {uk ? 'Властивості подій' : 'Recent Event Properties'}
+            <CardTitle className="flex items-center justify-between text-sm font-semibold">
+              <span>{uk ? 'Властивості подій' : 'Recent Event Properties'}</span>
+              {data?.recentPropsPagination && (
+                <span className="font-mono text-xs font-normal text-muted-foreground">
+                  {data.recentPropsPagination.total}
+                </span>
+              )}
             </CardTitle>
           </CardHeader>
-          <CardContent className="p-0">
+          <CardContent className="flex-1 overflow-y-auto p-0 max-h-[380px]">
             <Table>
-              <TableHeader>
+              <TableHeader className="sticky top-0 z-10 bg-card">
                 <TableRow>
                   <TableHead>{uk ? 'Ключ' : 'Key'}</TableHead>
                   <TableHead>{uk ? 'Значення' : 'Value'}</TableHead>
@@ -308,6 +357,36 @@ export function EventsPage({ websiteId, websites, range, filters }: EventsPagePr
               </TableBody>
             </Table>
           </CardContent>
+          {data?.recentPropsPagination && data.recentPropsPagination.totalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-border/60 px-4 py-2 text-xs text-muted-foreground">
+              <span>
+                {uk ? 'Стор.' : 'Page'} {data.recentPropsPagination.page} /{' '}
+                {data.recentPropsPagination.totalPages}
+              </span>
+              <div className="flex items-center gap-1">
+                <Button
+                  size="icon-xs"
+                  variant="outline"
+                  disabled={propsPage <= 1}
+                  onClick={() => setPropsPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft className="size-3.5" />
+                </Button>
+                <Button
+                  size="icon-xs"
+                  variant="outline"
+                  disabled={propsPage >= data.recentPropsPagination.totalPages}
+                  onClick={() =>
+                    setPropsPage((p) =>
+                      Math.min(data.recentPropsPagination?.totalPages ?? p, p + 1),
+                    )
+                  }
+                >
+                  <ChevronRight className="size-3.5" />
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
       </div>
     </div>

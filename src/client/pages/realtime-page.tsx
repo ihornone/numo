@@ -66,9 +66,9 @@ export function RealtimePage({ websiteId }: { websiteId: string | 'all' }) {
       </div>
 
       <Card className="overflow-hidden border-border/60 bg-card">
-        <CardContent className="p-0">
+        <CardContent className="max-h-[460px] overflow-y-auto p-0">
           <Table>
-            <TableHeader>
+            <TableHeader className="sticky top-0 z-10 bg-card">
               <TableRow>
                 <TableHead>{uk ? 'Час' : 'Time'}</TableHead>
                 <TableHead>{uk ? 'Сайт' : 'Website'}</TableHead>

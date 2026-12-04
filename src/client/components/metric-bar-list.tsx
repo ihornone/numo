@@ -24,7 +24,7 @@ export function MetricBarList({
       <CardHeader className="border-b border-border/60 px-4 py-3">
         <CardTitle className="text-sm font-semibold">{title}</CardTitle>
       </CardHeader>
-      <CardContent className="p-2.5">
+      <CardContent className="max-h-[340px] overflow-y-auto p-2.5">
         {items.length === 0 ? (
           <div className="py-6 text-center text-xs text-muted-foreground">{emptyText}</div>
         ) : (

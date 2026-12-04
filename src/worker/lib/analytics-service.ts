@@ -409,10 +409,32 @@ export async function getRealtimeAnalytics(
   };
 }
 
-export async function getEventsAndGoalsAnalytics(d1: D1Database, filter: AnalyticsFilter) {
+export interface EventsPaginationOptions {
+  eventsPage?: number;
+  eventsLimit?: number;
+  propsPage?: number;
+  propsLimit?: number;
+}
+
+export async function getEventsAndGoalsAnalytics(
+  d1: D1Database,
+  filter: AnalyticsFilter,
+  pagination: EventsPaginationOptions = {},
+) {
+  const eventsPage = Math.max(1, pagination.eventsPage ?? 1);
+  const eventsLimit = Math.min(100, Math.max(1, pagination.eventsLimit ?? 20));
+  const propsPage = Math.max(1, pagination.propsPage ?? 1);
+  const propsLimit = Math.min(100, Math.max(1, pagination.propsLimit ?? 20));
+
   const allowedIds = await resolveAllowedWebsiteIds(d1, filter.userId, filter.websiteId);
   if (allowedIds.length === 0) {
-    return { customEvents: [], recentProps: [], goals: [] };
+    return {
+      customEvents: [],
+      customEventsPagination: { page: eventsPage, limit: eventsLimit, total: 0, totalPages: 1 },
+      recentProps: [],
+      recentPropsPagination: { page: propsPage, limit: propsLimit, total: 0, totalPages: 1 },
+      goals: [],
+    };
   }
   const { start, end } = getBounds(filter.range);
   const db = getDb(d1);
@@ -420,35 +442,63 @@ export async function getEventsAndGoalsAnalytics(d1: D1Database, filter: Analyti
   const customConds = buildEventWhere(filter, allowedIds, start, end);
   customConds.push(eq(events.eventType, 'custom'));
 
-  const customEvents = await db
-    .select({
-      name: sql<string>`coalesce(${events.eventName}, 'event')`,
-      count: sql<number>`count(*)`,
-      visitors: sql<number>`count(distinct ${events.sessionId})`,
-    })
-    .from(events)
-    .where(and(...customConds))
-    .groupBy(events.eventName)
-    .orderBy(desc(sql`count(*)`))
-    .limit(30);
+  const [customEventsTotalRow, customEvents, propsTotalRow, recentProps, goalsList] =
+    await Promise.all([
+      db
+        .select({ total: sql<number>`count(distinct coalesce(${events.eventName}, 'event'))` })
+        .from(events)
+        .where(and(...customConds))
+        .get(),
+      db
+        .select({
+          name: sql<string>`coalesce(${events.eventName}, 'event')`,
+          count: sql<number>`count(*)`,
+          visitors: sql<number>`count(distinct ${events.sessionId})`,
+        })
+        .from(events)
+        .where(and(...customConds))
+        .groupBy(events.eventName)
+        .orderBy(desc(sql`count(*)`))
+        .limit(eventsLimit)
+        .offset((eventsPage - 1) * eventsLimit),
+      db
+        .select({ total: sql<number>`count(*)` })
+        .from(eventData)
+        .where(
+          and(
+            inArray(eventData.websiteId, allowedIds),
+            gte(eventData.createdAt, start),
+            lte(eventData.createdAt, end),
+          ),
+        )
+        .get(),
+      db
+        .select({
+          id: eventData.id,
+          key: eventData.key,
+          value: eventData.value,
+          createdAt: eventData.createdAt,
+        })
+        .from(eventData)
+        .where(
+          and(
+            inArray(eventData.websiteId, allowedIds),
+            gte(eventData.createdAt, start),
+            lte(eventData.createdAt, end),
+          ),
+        )
+        .orderBy(desc(eventData.createdAt))
+        .limit(propsLimit)
+        .offset((propsPage - 1) * propsLimit),
+      db
+        .select()
+        .from(goals)
+        .where(inArray(goals.websiteId, allowedIds))
+        .orderBy(desc(goals.createdAt)),
+    ]);
 
-  const recentProps = await db
-    .select({
-      id: eventData.id,
-      key: eventData.key,
-      value: eventData.value,
-      createdAt: eventData.createdAt,
-    })
-    .from(eventData)
-    .where(and(inArray(eventData.websiteId, allowedIds), gte(eventData.createdAt, start)))
-    .orderBy(desc(eventData.createdAt))
-    .limit(30);
-
-  const goalsList = await db
-    .select()
-    .from(goals)
-    .where(inArray(goals.websiteId, allowedIds))
-    .orderBy(desc(goals.createdAt));
+  const eventsTotal = Number(customEventsTotalRow?.total || 0);
+  const propsTotal = Number(propsTotalRow?.total || 0);
 
   const goalsWithCounts = await Promise.all(
     goalsList.map(async (g) => {
@@ -485,7 +535,19 @@ export async function getEventsAndGoalsAnalytics(d1: D1Database, filter: Analyti
       count: Number(e.count),
       visitors: Number(e.visitors),
     })),
+    customEventsPagination: {
+      page: eventsPage,
+      limit: eventsLimit,
+      total: eventsTotal,
+      totalPages: Math.max(1, Math.ceil(eventsTotal / eventsLimit)),
+    },
     recentProps,
+    recentPropsPagination: {
+      page: propsPage,
+      limit: propsLimit,
+      total: propsTotal,
+      totalPages: Math.max(1, Math.ceil(propsTotal / propsLimit)),
+    },
     goals: goalsWithCounts,
   };
 }
